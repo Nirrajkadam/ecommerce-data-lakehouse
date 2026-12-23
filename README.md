@@ -6,7 +6,26 @@
 
 This project uses PySpark and Delta Lake to process synthetic ecommerce events. It explores two problems in Spark jobs. A single merchant can account for much of the traffic, leaving some tasks with more work than others. Frequent writes can also produce many small files that take time to open and scan.
 
-[Batch setup](#getting-started) · [Benchmark notes](#benchmark-notes) · [Tests](tests/)
+[Sample data](#sample-input) · [Airflow and dbt](dags/README.md) · [Batch setup](#getting-started) · [Benchmark notes](#benchmark-notes) · [Tests](tests/)
+
+## Sample Input
+
+Two orders for the same merchant arrive as [raw JSON Lines](examples/daily/orders.json). Each line is one order.
+
+```jsonl
+{"order_id":"O1","merchant_id":"MERCHANT_001","customer_id":"C1","order_status":"confirmed","total_amount":100.0,"currency":"INR","payment_method":"upi","items":[{"product_id":"P1","quantity":1,"unit_price":100.0}],"event_timestamp":"2026-01-15T09:00:00Z","event_date":"2026-01-15"}
+{"order_id":"O2","merchant_id":"MERCHANT_001","customer_id":"C2","order_status":"confirmed","total_amount":200.0,"currency":"INR","payment_method":"cod","items":[{"product_id":"P2","quantity":2,"unit_price":100.0}],"event_timestamp":"2026-01-15T10:00:00Z","event_date":"2026-01-15"}
+```
+
+## Sample Output
+
+With just these two orders, the Gold table `merchant_daily_summary` contains one row. Revenue is ₹100 + ₹200. The average order value is ₹300 divided by two orders.
+
+| merchant_id | event_date | total_revenue | total_orders | avg_order_value | merchant_name |
+| --- | --- | ---: | ---: | ---: | --- |
+| MERCHANT_001 | 2026-01-15 | 300.0 | 2 | 150.0 | Merchant 001 |
+
+[Reproduce this example](dags/README.md#run-once) with a fresh daily lake directory.
 
 ## Architecture and data flow
 
@@ -19,6 +38,12 @@ The [pipeline runner](scripts/run_pipeline.py) has separate batch and streaming 
 | [Gold](src/layers/gold_layer.py) | Builds merchant daily summaries, customer profiles and product metrics. | Updates the daily merchant summary from Silver orders. |
 
 The [event generator](src/ingestion/kafka_producer.py) gives one merchant a higher sampling weight and sometimes substitutes missing or placeholder merchant IDs. The distribution varies between runs.
+
+### Daily orchestration and data quality
+
+[Airflow](dags/ecommerce_daily.py) schedules an orders-only batch at 02:00 UTC. Each layer runs after its predecessor succeeds. The [runner](scripts/daily_batch.py) uses the file digest as the Bronze transaction identifier to prevent duplicate appends on retry.
+
+[dbt models](analytics/models/) load the three current Gold snapshots into DuckDB. The checks include `not_null`, `unique` and `accepted_values`, plus [SQL tests](analytics/tests/) for composite keys and reconciliation between merchant and customer totals. [Setup and replay instructions](dags/README.md).
 
 ## Handling uneven workloads
 
@@ -113,6 +138,23 @@ The streaming Silver layer updates matching order IDs when the incoming event ti
 
 ## Benchmark notes
 
+### One million orders with a hot merchant
+
+I compared the same daily aggregation on 1,000,000 cached synthetic orders. One merchant had 600,000 orders. Both versions returned identical counts and revenue for all 84 merchant-day groups.
+
+| Aggregation | Median execution time | Max task duration | Shuffle spill to disk | Memory spill |
+| --- | ---: | ---: | ---: | ---: |
+| Without salting | 2.092 s | 279 ms | 0 B | 0 B |
+| With 10 salt buckets | 3.391 s | 324 ms | 0 B | 0 B |
+
+**The plain aggregation was faster here.** Spark can combine counts and sums before the shuffle. Salting added a second aggregation stage and raised the task count from 24 to 40 per run. This result applies to this local workload.
+
+The [benchmark](scripts/benchmark_daily.py) runs on Spark 3.5.1, Python 3.12.16 and Java 17.0.9 with two local threads, eight input partitions, 16 shuffle partitions and adaptive execution disabled. It uses integer cents for exact comparison. After one warm-up per method, it times four collections per method in two rounds of plain, salted, salted, plain. The maximum task duration and total spilled bytes come from Spark event logs across the four measured runs for each method. Timings exclude input generation and caching.
+
+Run `python scripts/benchmark_daily.py` from the repository root to regenerate the [per-run measurements](docs/benchmarks/daily_skew.json).
+
+### Earlier join and file layout experiment
+
 The [saved results](docs/benchmarks/benchmark_results.json) and [report](docs/benchmarks/BENCHMARKS.md) describe a local experiment with synthetic data. The saved experiment used different settings from the current [benchmark script](scripts/run_benchmarks.py). The report describes 16 salt buckets and 1,000 merchant records. The current code uses 10 buckets and generates a dimension from 12 merchant IDs.
 
 For a comparison on your own machine, run the benchmark after installation. It times joins, compares regular and salted aggregation, and measures file counts and filtered scans before and after a Parquet rewrite. The scan test uses plain Parquet files. Delta table maintenance is a separate operation.
@@ -130,6 +172,9 @@ ecommerce-data-lakehouse/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml              # Automated GitHub Actions test pipeline
+├── analytics/                 # dbt models and Gold checks
+├── dags/                      # Airflow schedule and local setup
+├── examples/daily/            # Small JSON Lines input
 ├── .gitignore
 ├── docker-compose.yml          # Kafka, Zookeeper, Kafka UI, and Spark cluster
 ├── Makefile                    # Standard operational targets
@@ -138,12 +183,15 @@ ecommerce-data-lakehouse/
 ├── README.md                   # Technical documentation
 ├── docs/
 │   └── benchmarks/
+│       ├── daily_skew.json     # Timed daily aggregations and task metrics
 │       ├── BENCHMARKS.md       # Measured benchmark report
 │       └── benchmark_results.json # Raw benchmark output
 ├── notebooks/
 │   ├── 01_data_skew_analysis.py       # Walkthrough: skew analysis and mitigation
 │   └── 02_small_files_analysis.py     # Walkthrough: file layout and compaction
 ├── scripts/
+│   ├── daily_batch.py          # Replay-safe scheduled orders job
+│   ├── benchmark_daily.py      # Million-row comparison
 │   ├── demo_skew_fix.py        # Benchmark: naive vs. optimized join strategies
 │   ├── demo_compaction.py      # Simulation: micro-batch fragmentation and compaction
 │   ├── generate_sample_data.py # Data generator for realistic skewed datasets
@@ -182,7 +230,7 @@ ecommerce-data-lakehouse/
 ## Getting Started
 
 ### Prerequisites
-- Python 3.10 or 3.11
+- Python 3.10 or 3.11 for the original pipeline. The [Airflow example](dags/README.md) uses a separate Python 3.12 setup.
 - Java 11 or 17 (required for Apache Spark)
 - Docker and Docker Compose (optional, for local Kafka / Spark cluster)
 
