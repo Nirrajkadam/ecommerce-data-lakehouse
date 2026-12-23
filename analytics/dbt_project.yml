@@ -1,0 +1,6 @@
+name: ecommerce_gold
+version: '1.0.0'
+profile: ecommerce_gold
+models:
+  ecommerce_gold:
+    +materialized: table

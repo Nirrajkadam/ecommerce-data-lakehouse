@@ -52,3 +52,13 @@ htmlcov/
 
 # Logs
 *.log
+
+# Scheduled batch and dbt outputs
+.venv*/
+data/daily/
+analytics/target/
+analytics/logs/
+analytics/dbt_packages/
+analytics/.user.yml
+*.duckdb*
+.airflow/

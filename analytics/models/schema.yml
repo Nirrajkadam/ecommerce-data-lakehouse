@@ -1,0 +1,27 @@
+version: 2
+models:
+  - name: merchant_daily_summary
+    description: One row per merchant and event date. A missing merchant is valid.
+    columns:
+      - name: event_date
+        data_tests: [not_null]
+      - name: total_revenue
+        data_tests: [not_null]
+      - name: total_orders
+        data_tests: [not_null]
+  - name: customer_360
+    columns:
+      - name: customer_id
+        data_tests: [not_null, unique]
+      - name: preferred_payment_method
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['credit_card', 'debit_card', 'upi', 'wallet', 'cod', 'unknown']
+  - name: product_performance
+    columns:
+      - name: product_id
+        data_tests: [not_null]
+      - name: total_quantity_sold
+        data_tests: [not_null]

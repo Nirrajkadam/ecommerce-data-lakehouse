@@ -1,0 +1,7 @@
+ecommerce_gold:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: ecommerce.duckdb
+      threads: 2
