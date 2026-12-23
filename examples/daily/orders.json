@@ -1,0 +1,2 @@
+{"order_id":"O1","merchant_id":"MERCHANT_001","customer_id":"C1","order_status":"confirmed","total_amount":100.0,"currency":"INR","payment_method":"upi","items":[{"product_id":"P1","quantity":1,"unit_price":100.0}],"event_timestamp":"2026-01-15T09:00:00Z","event_date":"2026-01-15"}
+{"order_id":"O2","merchant_id":"MERCHANT_001","customer_id":"C2","order_status":"confirmed","total_amount":200.0,"currency":"INR","payment_method":"cod","items":[{"product_id":"P2","quantity":2,"unit_price":100.0}],"event_timestamp":"2026-01-15T10:00:00Z","event_date":"2026-01-15"}
