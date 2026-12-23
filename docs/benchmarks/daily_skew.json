@@ -1,0 +1,92 @@
+{
+  "spark": "3.5.1",
+  "python": "3.12.16",
+  "java": "17.0.9",
+  "master": "local[2]",
+  "shuffle_partitions": 16,
+  "aqe": false,
+  "rows": 1000000,
+  "hot_merchant_rows": 600000,
+  "groups": 84,
+  "salt_buckets": 10,
+  "runs": {
+    "2-plain": {
+      "variant": "plain",
+      "wall_ms": 2145.018,
+      "tasks": 24,
+      "max_task_ms": 257,
+      "disk_spill_bytes": 0,
+      "memory_spill_bytes": 0
+    },
+    "3-salted": {
+      "variant": "salted",
+      "wall_ms": 3903.762,
+      "tasks": 40,
+      "max_task_ms": 324,
+      "disk_spill_bytes": 0,
+      "memory_spill_bytes": 0
+    },
+    "4-salted": {
+      "variant": "salted",
+      "wall_ms": 3479.419,
+      "tasks": 40,
+      "max_task_ms": 302,
+      "disk_spill_bytes": 0,
+      "memory_spill_bytes": 0
+    },
+    "5-plain": {
+      "variant": "plain",
+      "wall_ms": 2198.902,
+      "tasks": 24,
+      "max_task_ms": 230,
+      "disk_spill_bytes": 0,
+      "memory_spill_bytes": 0
+    },
+    "6-plain": {
+      "variant": "plain",
+      "wall_ms": 2038.757,
+      "tasks": 24,
+      "max_task_ms": 279,
+      "disk_spill_bytes": 0,
+      "memory_spill_bytes": 0
+    },
+    "7-salted": {
+      "variant": "salted",
+      "wall_ms": 3302.217,
+      "tasks": 40,
+      "max_task_ms": 268,
+      "disk_spill_bytes": 0,
+      "memory_spill_bytes": 0
+    },
+    "8-salted": {
+      "variant": "salted",
+      "wall_ms": 3023.699,
+      "tasks": 40,
+      "max_task_ms": 173,
+      "disk_spill_bytes": 0,
+      "memory_spill_bytes": 0
+    },
+    "9-plain": {
+      "variant": "plain",
+      "wall_ms": 1464.371,
+      "tasks": 24,
+      "max_task_ms": 175,
+      "disk_spill_bytes": 0,
+      "memory_spill_bytes": 0
+    }
+  },
+  "summary": {
+    "plain": {
+      "median_wall_ms": 2091.887,
+      "max_task_ms": 279,
+      "disk_spill_bytes": 0,
+      "memory_spill_bytes": 0
+    },
+    "salted": {
+      "median_wall_ms": 3390.818,
+      "max_task_ms": 324,
+      "disk_spill_bytes": 0,
+      "memory_spill_bytes": 0
+    }
+  }
+}
